@@ -33,6 +33,11 @@ public class OpenBaoClient {
         this.token = token;
     }
 
+    /** 캐시 비우기. Cost Setup 뒤 재연결처럼 OpenBao 를 다시 읽어야 할 때 사용 */
+    public void clearCache() {
+        cache.clear();
+    }
+
     /** VAULT_ADDR/VAULT_TOKEN 이 모두 설정되어 있는지 */
     public boolean isConfigured() {
         return address != null && !address.isBlank() && token != null && !token.isBlank();
