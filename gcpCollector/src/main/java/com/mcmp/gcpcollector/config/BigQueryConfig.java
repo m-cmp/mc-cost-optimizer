@@ -7,8 +7,9 @@ import com.mcmp.gcpcollector.credential.OpenBaoClient;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
 
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -16,9 +17,17 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
 import java.util.Map;
 
+/**
+ * BigQuery 클라이언트 보관소.
+ *
+ * 예전에는 {@code @Bean BigQuery} 가 기동 시점에 크레덴셜을 읽고 없으면 예외를 던졌다. 그러면 Spring 컨텍스트가
+ * 뜨지 못해 컨테이너가 restart 루프에 빠진다(mc-admin-cli 로 설치한 뒤 웹콘솔 Cost Setup(GCP) 을 아직 안 한 상태).
+ * 지금은 기동 시 1회 연결을 시도하되 실패해도 애플리케이션은 그대로 뜨고, 수집 배치가 돌 때마다 다시 연결을 시도한다.
+ * Cost Setup 이 OpenBao cost/gcp 에 키를 써 주면 다음 수집부터 자동으로 붙는다.
+ * 미사용·이상비용·예산 배치는 DB 만 읽으므로 BigQuery 없이도 동작한다.
+ */
 @Slf4j
-@Configuration
-@Getter
+@Component
 public class BigQueryConfig {
 
     // 크레덴셜 env 폴백 (openbao.enabled=false 로컬 개발용)
@@ -35,10 +44,12 @@ public class BigQueryConfig {
     private String privateKeyId;
 
     // dataset/table 은 Setup 완료 후 cost/gcp(OpenBao) 에서 읽어오므로 env 지정 불필요
-    private String dataset;
-    private String table;
+    @Getter private volatile String dataset;
+    @Getter private volatile String table;
+    @Getter private volatile String projectId;
 
-    private String projectId;
+    private volatile BigQuery bigQuery;
+    private boolean triedBefore = false;
 
     private final CredentialResolver credentialResolver;
     private final OpenBaoClient openBaoClient;
@@ -48,8 +59,45 @@ public class BigQueryConfig {
         this.openBaoClient = openBaoClient;
     }
 
-    @Bean
-    public BigQuery bigQuery() throws Exception {
+    /** 기동 직후 1회 연결 시도. 실패해도 예외를 밖으로 내지 않아 컨테이너가 재시작되지 않는다. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void connectOnStartup() {
+        try {
+            getBigQuery();
+        } catch (Exception e) {
+            log.warn("GCP BigQuery 미연결 상태로 기동합니다 - {} 웹콘솔 Cost Setup(GCP) 완료 후 다음 수집 배치에서 자동 재시도합니다.",
+                    e.getMessage());
+        }
+    }
+
+    /** 연결된 BigQuery 클라이언트가 있는지 */
+    public boolean isReady() {
+        return bigQuery != null;
+    }
+
+    /**
+     * BigQuery 클라이언트. 아직 없으면 지금 크레덴셜을 읽어 만든다.
+     *
+     * @throws IllegalStateException 크레덴셜이 cost/gcp, csp/gcp, env 어디에도 없거나 연결에 실패했을 때
+     */
+    public synchronized BigQuery getBigQuery() {
+        if (bigQuery != null) return bigQuery;
+        if (triedBefore) {
+            // 지난 시도 때 비어 있던 OpenBao 응답이 캐시에 남아 있지 않도록 비우고 다시 읽는다
+            openBaoClient.clearCache();
+        }
+        triedBefore = true;
+        try {
+            bigQuery = connect();
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("BigQuery 연결 실패: " + e.getMessage(), e);
+        }
+        return bigQuery;
+    }
+
+    private BigQuery connect() throws Exception {
         // 크레덴셜: cost/gcp(운영 SA) 우선 → 없으면 csp/gcp(어드민 SA) 폴백
         Map<String, String> costCreds = openBaoClient.readPath("cost/gcp");
         String opProjectId  = costCreds.get("project_id");

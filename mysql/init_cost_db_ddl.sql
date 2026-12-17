@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS `alarm_history` (
                                  `account_id` varchar(100) DEFAULT NULL,
                                  `urgency` varchar(20) DEFAULT NULL,
                                  `plan` varchar(20) DEFAULT NULL,
-                                 `note` varchar(200) DEFAULT NULL,
+                                 `note` varchar(300) DEFAULT NULL,
                                  `occure_date` timestamp NOT NULL,
                                  `csp_type` varchar(10) NOT NULL,
                                  `alarm_impl` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS `cur_origin` (
                               `product_instanceFamily` varchar(100) DEFAULT NULL,
                               `product_location` varchar(100) DEFAULT NULL,
                               `lineitem_operation` varchar(100) DEFAULT NULL,
-                              `product_instancetypefamily` varchar(20) DEFAULT NULL,
+                              `product_instancetypefamily` varchar(100) DEFAULT NULL,
                               `lineitem_usagetype` varchar(100) DEFAULT NULL,
                               `product_vcpu` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
                               `product_memory` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL
@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS `tbl_table_billing_detail_202409` (
                                                    `product_instanceFamily` varchar(100) DEFAULT NULL,
                                                    `product_location` varchar(100) DEFAULT NULL,
                                                    `lineitem_operation` varchar(100) DEFAULT NULL,
-                                                   `product_instancetypefamily` varchar(20) DEFAULT NULL,
+                                                   `product_instancetypefamily` varchar(100) DEFAULT NULL,
                                                    `lineitem_usagetype` varchar(100) DEFAULT NULL,
                                                    `product_vcpu` varchar(30) DEFAULT NULL,
                                                    `product_memory` varchar(30) DEFAULT NULL

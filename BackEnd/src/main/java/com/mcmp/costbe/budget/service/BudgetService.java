@@ -32,6 +32,11 @@ public class BudgetService {
         return budgetDao.selectDistinctYears();
     }
 
+    /**
+     * 연도별 예산 조회. 저장된 금액과 통화를 그대로 돌려준다(AWS = USD, Azure/NCP/GCP = KRW).
+     * 예전에는 KRW 예산을 USD 로 나눠 돌려줬는데, 프론트는 그 값을 KRW 로 보고 셀에 그대로 쓰고 합계에서 한 번 더 나눠
+     * 700000 → ₩500 → $0.36 이 됐다(이슈 #62). 환산은 비교 API(getBudgetComparison)에서만 한다.
+     */
     public List<BudgetResModel> getBudgetsByYear(int year, String projectId) {
         Map<String, Object> params = new HashMap<>();
         params.put("year", year);
@@ -41,20 +46,7 @@ public class BudgetService {
         List<BudgetResModel> result = new ArrayList<>();
 
         for (BudgetItemModel item : list) {
-            double budgetValue = item.getBudget();
-
-            // Azure와 NCP는 KRW로 저장되어 있으므로 USD로 변환하여 반환
-            if ("Azure".equals(item.getCsp()) || "NCP".equals(item.getCsp()) || "GCP".equals(item.getCsp())) {
-                budgetValue = budgetValue / krwPerUsd;
-            }
-
-            result.add(BudgetResModel.builder()
-                    .csp(item.getCsp())
-                    .year(item.getYear())
-                    .month(item.getMonth())
-                    .budget(budgetValue)
-                    .currency("USD")  // 프론트엔드는 모두 USD로 표시
-                    .build());
+            result.add(toStoredResponse(item));
         }
         return result;
     }
@@ -67,25 +59,29 @@ public class BudgetService {
             String currency = CSP_CURRENCY_MAP.getOrDefault(item.getCsp(), "USD");
             item.setCurrency(currency);
 
-            // DAO에 단일 항목 전달 (Azure/NCP는 프론트에서 KRW로 들어온 값 그대로 저장)
+            // DAO에 단일 항목 전달 (Azure/NCP/GCP 는 프론트에서 KRW 로 들어온 값 그대로 저장)
             budgetDao.upsertBudget(item);
 
-            double responseBudget = item.getBudget();
-            // 응답은 USD로 변환 (조회 API와 일관성 유지)
-            if ("Azure".equals(item.getCsp()) || "NCP".equals(item.getCsp()) || "GCP".equals(item.getCsp())) {
-                responseBudget = responseBudget / krwPerUsd;
-            }
-
-            result.add(BudgetResModel.builder()
-                    .csp(item.getCsp())
-                    .year(item.getYear())
-                    .month(item.getMonth())
-                    .budget(responseBudget)
-                    .currency("USD")
-                    .build());
+            // 응답도 저장값 그대로 (조회 API 와 동일)
+            result.add(toStoredResponse(item));
         }
 
         return result;
+    }
+
+    /** 저장된 금액·통화를 그대로 응답으로. currency 가 비어 있는 옛 행은 CSP 기본 통화로 채운다. */
+    private BudgetResModel toStoredResponse(BudgetItemModel item) {
+        String currency = item.getCurrency();
+        if (currency == null || currency.isBlank()) {
+            currency = CSP_CURRENCY_MAP.getOrDefault(item.getCsp(), "USD");
+        }
+        return BudgetResModel.builder()
+                .csp(item.getCsp())
+                .year(item.getYear())
+                .month(item.getMonth())
+                .budget(item.getBudget())
+                .currency(currency)
+                .build();
     }
 
     /**
