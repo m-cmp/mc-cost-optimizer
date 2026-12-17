@@ -15,7 +15,6 @@ import java.util.*;
 @RequiredArgsConstructor
 public class BillingQueryService {
 
-    private final BigQuery bigQuery;
     private final BigQueryConfig bigQueryConfig;
 
     /**
@@ -32,6 +31,8 @@ public class BillingQueryService {
      * 빌링 내보내기는 몇 시간 늦게 채워지므로 배치는 최근 며칠을 매번 다시 조회한다(늦게 들어온 시간대 보정).
      */
     public List<Map<String, Object>> getRawBillingByRange(LocalDate firstDay, LocalDate lastDay) {
+        // 크레덴셜이 아직 없으면 여기서 IllegalStateException → 배치 실패로 기록되고 다음 주기에 재시도
+        BigQuery bigQuery = bigQueryConfig.getBigQuery();
         String date      = firstDay.equals(lastDay) ? firstDay.toString() : firstDay + "~" + lastDay;
         String startDate = firstDay.toString();
         String endDate   = lastDay.plusDays(1).toString();
@@ -84,7 +85,7 @@ public class BillingQueryService {
 
         log.info("BigQuery raw 조회 - date: {}, table: {}, detailedExport: {}", date, fullTable, detailed);
 
-        TableResult result = executeQuery(query, startDate, endDate);
+        TableResult result = executeQuery(bigQuery, query, startDate, endDate);
         List<Map<String, Object>> rows = mapResultToList(result);
 
         log.info("BigQuery raw 조회 완료 - date: {}, 건수: {}", date, rows.size());
@@ -110,7 +111,7 @@ public class BillingQueryService {
                 bigQueryConfig.getTable());
     }
 
-    private TableResult executeQuery(String query, String startDate, String endDate) {
+    private TableResult executeQuery(BigQuery bigQuery, String query, String startDate, String endDate) {
         try {
             long startMicros = LocalDate.parse(startDate).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() * 1000L;
             long endMicros   = LocalDate.parse(endDate).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() * 1000L;
