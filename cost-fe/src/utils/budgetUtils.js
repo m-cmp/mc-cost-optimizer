@@ -4,6 +4,10 @@
 
 import { MONTH_NAMES } from "../constants/dateConstants";
 import { getCSPColorClass as getCSPColorClassFromConstants } from "../constants/cspConstants";
+import { convertUsdToKrw } from "../constants/currencyConstants";
+
+// Budgets for these CSPs are stored and displayed in KRW (BackEnd BudgetService.CSP_CURRENCY_MAP)
+const KRW_CSPS = ["Azure", "NCP", "GCP"];
 
 // Re-export MONTH_NAMES to maintain existing import path
 export { MONTH_NAMES };
@@ -177,7 +181,13 @@ export const transformApiToUiFormat = (apiData) => {
     }
     const monthIndex = item.month - 1;
     if (monthIndex >= 0 && monthIndex < 12) {
-      result[csp][monthIndex] = item.budget;
+      let value = Number(item.budget) || 0;
+      // Older BackEnd (<= 0.7.0) returned KRW budgets already divided by the rate with currency "USD".
+      // The cell is a KRW cell, so bring it back to KRW; the new BackEnd returns KRW as stored (issue #62).
+      if (KRW_CSPS.includes(csp) && item.currency === "USD") {
+        value = Math.round(convertUsdToKrw(value) * 1000) / 1000;
+      }
+      result[csp][monthIndex] = value;
     }
   });
 
