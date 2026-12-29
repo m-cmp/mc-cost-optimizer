@@ -196,6 +196,10 @@ public class SlackACService {
         return tokenService.retrieveToken(userId);
     }
 
+    public Map<String, String> getMaskedSlackToken(String userId) throws Exception {
+        return tokenService.retrieveMaskedToken(userId);
+    }
+
     private boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
     }

@@ -24,6 +24,9 @@ public class AlarmService {
     @Value("${opti.alarm.url}")
     private String alarmURL;
 
+    @Value("${opti.alarm.api-key:${ALARM_API_KEY:mcmp-alarm-internal-key}}")
+    private String alarmApiKey;
+
     public void sendAlarm(AlarmReqModel req){
         try{
             String apiUrl = String.format("%s/api/costopti/alert/sendOptiAlarmMail", alarmURL);
@@ -31,6 +34,9 @@ public class AlarmService {
 
             HttpHeaders httpHeaders = new HttpHeaders();
             httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+            if (alarmApiKey != null && !alarmApiKey.isBlank()) {
+                httpHeaders.set("X-Alarm-Api-Key", alarmApiKey);
+            }
 
             Map<String, Object> body = new HashMap<>();
             body.put("alarm_type", List.of("mail", "slack"));

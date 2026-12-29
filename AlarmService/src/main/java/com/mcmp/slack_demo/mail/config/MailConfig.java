@@ -1,5 +1,6 @@
 package com.mcmp.slack_demo.mail.config;
 
+import com.mcmp.slack_demo.common.security.SecretCipher;
 import com.mcmp.slack_demo.mail.dao.MailingDao;
 import com.mcmp.slack_demo.mail.model.MailingInfoModel;
 import jakarta.annotation.PostConstruct;
@@ -28,6 +29,9 @@ public class MailConfig {
 
     @Autowired
     private MailingDao mailingDao;
+
+    @Autowired
+    private SecretCipher secretCipher;
 
     private String userName;
 
@@ -65,7 +69,7 @@ public class MailConfig {
         MailingInfoModel mailInfo = mailingDao.getMailingInfo();
         if(mailInfo != null){
             this.userName = mailInfo.getUsername();
-            this.userPassword = mailInfo.getPassword();
+            this.userPassword = secretCipher.decrypt(mailInfo.getPassword());
         }
     }
 
