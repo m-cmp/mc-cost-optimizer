@@ -15,6 +15,11 @@ services:
       tumblebug.username: ${TUMBLEBUG_USERNAME}
       tumblebug.password: ${TUMBLEBUG_PASSWORD}
       costopti.alarmservice.url: ${ALARM_URL}
+      ALARM_API_KEY: ${ALARM_API_KEY:-mcmp-alarm-internal-key}
+      COSTBE_AUTH_ENABLED: ${COSTBE_AUTH_ENABLED:-true}
+      COSTBE_AUTH_USERNAME: ${COSTBE_AUTH_USERNAME:-default}
+      COSTBE_AUTH_PASSWORD: ${COSTBE_AUTH_PASSWORD:-default}
+      COSTBE_IAM_CERTS_URL: ${COSTBE_IAM_CERTS_URL:-}
       costopti.assetcollector.url: ${ASSET_COLLECTOR_URL}
       costopti.costcollector.url: ${COST_COLLECTOR_URL}
       costopti.costprocessor.url: ${COST_PROCESSOR_URL}
@@ -43,6 +48,7 @@ services:
       aws.data.export.path.prefix: ${AWS_CUR_EXPORT_PATH_PREFIX}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      ALARM_API_KEY: ${ALARM_API_KEY:-mcmp-alarm-internal-key}
   costprocessor:
     restart: always
     image: cloudbaristaorg/mc-costopti-costprocessor:edge
@@ -58,6 +64,7 @@ services:
       abnormalProcessCronSchedule: ${COST_PROCESS_ABNORMAL_CRON_SCHEDULE}
       cost.selector.url: ${COST_SELECTOR_URL}
       opti.alarm.url: ${ALARM_URL}
+      ALARM_API_KEY: ${ALARM_API_KEY:-mcmp-alarm-internal-key}
   costselector:
     restart: always
     image: cloudbaristaorg/mc-costopti-costselector:edge
@@ -70,13 +77,14 @@ services:
       spring.datasource.hikari.cost.optimize.username: ${COST_DB_USERNM}
       spring.datasource.hikari.cost.optimize.password: ${COST_DB_PW}
       opti.alarm.url: ${ALARM_URL}
+      ALARM_API_KEY: ${ALARM_API_KEY:-mcmp-alarm-internal-key}
   alarmservice:
     restart: always
     image: cloudbaristaorg/mc-costopti-alarm:edge
     networks:
       - mcmp_cost_network
-    ports:
-      - "9000:9000"
+    expose:
+      - "9000"
     environment:
       spring.datasource.hikari.slack.jdbc-url: ${SLACK_DB_URL}
       spring.datasource.hikari.slack.username: ${SLACK_DB_USERNM}
@@ -87,6 +95,9 @@ services:
       spring.datasource.hikari.history.jdbc-url: ${COST_DB_URL}
       spring.datasource.hikari.history.username: ${COST_DB_USERNM}
       spring.datasource.hikari.history.password: ${COST_DB_PW}
+      ALARM_AUTH_ENABLED: ${ALARM_AUTH_ENABLED:-true}
+      ALARM_API_KEY: ${ALARM_API_KEY:-mcmp-alarm-internal-key}
+      ALARM_ENCRYPTION_KEY: ${ALARM_ENCRYPTION_KEY:-}
   assetcollector:
     restart: always
     image: cloudbaristaorg/mc-costopti-assetcollector:edge
@@ -99,7 +110,11 @@ services:
       spring.datasource.hikari.batch.username: ${COST_DB_USERNM}
       spring.datasource.hikari.batch.password: ${COST_DB_PW}
       costopti.be.url: ${COST_BE_URL}
+      COSTBE_AUTH_USERNAME: ${COSTBE_AUTH_USERNAME:-default}
+      COSTBE_AUTH_PASSWORD: ${COSTBE_AUTH_PASSWORD:-default}
       asset.collect.url: ${ASSET_MONITORING_SERVER}
+      O11Y_AUTH_USERNAME: ${O11Y_AUTH_USERNAME:-default}
+      O11Y_AUTH_PASSWORD: ${O11Y_AUTH_PASSWORD:-default}
       assetCollectBatchCronSchedule: ${ASSET_COLLECT_BATCH_CRON_SCHEDULE}
 networks:
   mcmp_cost_network:

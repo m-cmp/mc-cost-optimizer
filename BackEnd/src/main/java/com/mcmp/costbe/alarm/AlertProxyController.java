@@ -14,16 +14,12 @@ import org.springframework.web.client.RestTemplate;
 import javax.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 /**
  * 알람 서비스(AlarmService, 내부 :9000) 로 향하는 요청을 BE(:9090) 가 서버사이드로 대신 호출하는 리버스 프록시.
  *
- * 브라우저(특히 포털 iframe)가 알람 서비스의 자체 서명 인증서(:9000) 를 직접 호출하면
- * ERR_CERT_AUTHORITY_INVALID 로 차단된다. 프론트가 이미 신뢰된 BE origin 의
- * /api/costopti/be/alert/** 로 호출하면, BE 가 내부 HTTP 로 알람 서비스에 포워딩하므로
- * 브라우저는 :9000 을 전혀 만지지 않는다.
- *
- * method / query string / body / status code / content-type 를 그대로 중계한다.
+ * 허용된 알람 API 경로만 화이트리스트로 중계하며, 내부 AlarmService 인증 헤더(X-Alarm-Api-Key)를 첨부한다.
  */
 @RestController
 @RequestMapping("/api/costopti/be/alert")
@@ -32,9 +28,23 @@ public class AlertProxyController {
 
     private static final String PROXY_PREFIX = "/api/costopti/be/alert";
     private static final String ALARM_BASE_PATH = "/api/costopti/alert";
+    private static final String ALARM_API_KEY_HEADER = "X-Alarm-Api-Key";
+
+    private static final Set<String> ALLOWED_SUBPATHS =
+            Set.of(
+                    "/sendAlertMail",
+                    "/insertMailInfo",
+                    "/getMailInfo",
+                    "/sendSlackAC",
+                    "/insertSlackToken",
+                    "/getSlackIF",
+                    "/healthcheck");
 
     @Value("${costopti.alarmservice.url}")
     private String alarmServiceUrl;
+
+    @Value("${costopti.alarmservice.api-key:${ALARM_API_KEY:mcmp-alarm-internal-key}}")
+    private String alarmServiceApiKey;
 
     private final RestTemplate restTemplate;
 
@@ -43,8 +53,6 @@ public class AlertProxyController {
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(20000);
         this.restTemplate = new RestTemplate(factory);
-        // 알람 서비스는 4xx/에러 메시지도 200 이 아닌 상태로 돌려줄 수 있으므로,
-        // 예외로 터뜨리지 않고 상태/바디를 그대로 중계하기 위해 에러 핸들러를 무력화한다.
         this.restTemplate.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {
@@ -56,9 +64,20 @@ public class AlertProxyController {
     @RequestMapping("/**")
     public ResponseEntity<byte[]> proxy(HttpServletRequest request,
                                         @RequestBody(required = false) byte[] body) {
-        String subPath = request.getRequestURI().substring(PROXY_PREFIX.length()); // 예: /insertSlackToken
+        String requestUri = request.getRequestURI();
+        if (requestUri == null || !requestUri.startsWith(PROXY_PREFIX)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        String subPath = requestUri.substring(PROXY_PREFIX.length());
+        if (!ALLOWED_SUBPATHS.contains(subPath)) {
+            log.warn("[AlertProxy] blocked disallowed proxy subpath: {}", subPath);
+            return new ResponseEntity<>(
+                    "{\"status\":\"ERROR\",\"message\":\"Disallowed alert proxy path\"}"
+                            .getBytes(StandardCharsets.UTF_8),
+                    HttpStatus.FORBIDDEN);
+        }
+
         String query = request.getQueryString();
-        // getQueryString() 은 이미 인코딩된 원문이므로 URI 객체로 넘겨 RestTemplate 의 재인코딩을 방지한다.
         String targetUrl = alarmServiceUrl + ALARM_BASE_PATH + subPath
                 + (query != null ? "?" + query : "");
 
@@ -70,6 +89,9 @@ public class AlertProxyController {
         String accept = request.getHeader(HttpHeaders.ACCEPT);
         if (accept != null) {
             headers.set(HttpHeaders.ACCEPT, accept);
+        }
+        if (alarmServiceApiKey != null && !alarmServiceApiKey.isBlank()) {
+            headers.set(ALARM_API_KEY_HEADER, alarmServiceApiKey);
         }
 
         HttpMethod method = HttpMethod.valueOf(request.getMethod());

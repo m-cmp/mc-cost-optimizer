@@ -1,6 +1,7 @@
 package com.mcmp.slack_demo.mail.service;
 
 import com.mcmp.slack_demo.common.model.costOpti.CostOptiAlarmReqModel;
+import com.mcmp.slack_demo.common.security.SecretCipher;
 import com.mcmp.slack_demo.common.service.CommonService;
 import com.mcmp.slack_demo.mail.config.MailConfig;
 import com.mcmp.slack_demo.mail.dao.MailingDao;
@@ -47,6 +48,9 @@ public class MailService {
 
     @Autowired
     private CommonService commonService;
+
+    @Autowired
+    private SecretCipher secretCipher;
 
     public void sendEmail(CostOptiAlarmReqModel optiAlarmReqModel, ClassPathResource file){
         SendMailFormModel mailFormModel = new SendMailFormModel();
@@ -194,7 +198,10 @@ public class MailService {
 
     public String setMailInfo(MailingInfoModel model){
         try{
-            mailingDao.insertMailingInfo(model);
+            MailingInfoModel encrypted = new MailingInfoModel();
+            encrypted.setUsername(model.getUsername());
+            encrypted.setPassword(secretCipher.encrypt(model.getPassword()));
+            mailingDao.insertMailingInfo(encrypted);
             mailConfig.setEmailInfo(model);
             return "Success";
         }catch (Exception e){
@@ -204,7 +211,15 @@ public class MailService {
     }
 
     public MailingInfoModel getMailingInfo(){
-        return mailingDao.getMailingInfo();
+        MailingInfoModel stored = mailingDao.getMailingInfo();
+        if (stored == null) {
+            return null;
+        }
+        MailingInfoModel sanitized = new MailingInfoModel();
+        sanitized.setUsername(stored.getUsername());
+        sanitized.setPassword(null);
+        sanitized.setPasswordConfigured(stored.getPassword() != null && !stored.getPassword().isBlank());
+        return sanitized;
     }
 
     private List<String> getAlarmMailReceivers(CostOptiAlarmReqModel param){

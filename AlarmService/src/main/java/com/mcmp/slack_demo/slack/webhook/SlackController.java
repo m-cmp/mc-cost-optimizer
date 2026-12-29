@@ -1,6 +1,7 @@
 package com.mcmp.slack_demo.slack.webhook;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,13 +17,16 @@ public class SlackController {
     }
 
     @PostMapping("/send")
-    public String sendMessageToSlack(
+    public ResponseEntity<String> sendMessageToSlack(
             @RequestParam String webhookUrl,
             @RequestParam String message,
             @RequestParam(required = false) String linkUrl,
             @RequestParam(required = false) String linkText) {
-
-        slackService.sendSlackNotification(webhookUrl, message, linkUrl, linkText);
-        return "Message sent to Slack successfully";
+        try {
+            slackService.sendSlackNotification(webhookUrl, message, linkUrl, linkText);
+            return ResponseEntity.ok("Message sent to Slack successfully");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 }

@@ -1,6 +1,7 @@
 import axios from "axios";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
 import { logger } from "../utils/logger";
+import { useProjectStore } from "../stores/useProjectStore";
 
 // Dynamically generate API URL and Mock mode (based on domain)
 function getApiConfig() {
@@ -14,19 +15,30 @@ function getApiConfig() {
   // Always match the page's scheme so there is no mixed-content,
   // whether served over http (IP) or https (self-signed IP / real domain).
   const API_BE_URL = `${protocol}//${hostname}:9090`;
-  const API_ALARM_URL = `${protocol}//${hostname}:9000`;
 
   console.log("API_BE_URL:", API_BE_URL);
-  console.log("API_ALARM_URL:", API_ALARM_URL);
   console.log("USE_MOCK:", USE_MOCK);
 
-  return { API_BE_URL, API_ALARM_URL, USE_MOCK };
+  return { API_BE_URL, USE_MOCK };
 }
 
 const { API_BE_URL, USE_MOCK } = getApiConfig();
 
 function createClient(baseURL, timeout = 5000) {
   const client = axios.create({ baseURL, timeout });
+
+  client.interceptors.request.use((config) => {
+    const storeToken = useProjectStore.getState().userToken;
+    const token =
+      (storeToken && storeToken !== "Null" ? storeToken : null) ||
+      window.__INITIAL_POST_MESSAGE__?.accessToken ||
+      null;
+    if (token) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
 
   client.interceptors.response.use(
     (res) => res,

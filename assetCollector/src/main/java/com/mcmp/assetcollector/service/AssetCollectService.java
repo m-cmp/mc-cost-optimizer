@@ -22,6 +22,12 @@ public class AssetCollectService {
     @Value("${asset.collect.url}")
     private String assetCollectUrl;
 
+    @Value("${asset.collect.username:${O11Y_AUTH_USERNAME:default}}")
+    private String o11yUsername;
+
+    @Value("${asset.collect.password:${O11Y_AUTH_PASSWORD:default}}")
+    private String o11yPassword;
+
 //    public List<RSRCAssetUsageItemModel> getRSRCCpuUsageHistory(String nsID, String mciID, String vmID){
 //        String apiUrl = String.format("%s/api/o11y/monitoring/%s/%s/target/%s/csp/cpu_usage", assetCollectUrl, nsID, mciID, vmID);
 //        RestTemplate restTemplate = new RestTemplate();
@@ -58,6 +64,10 @@ public class AssetCollectService {
 
         HttpHeaders httpHeaders = new HttpHeaders();
         httpHeaders.setContentType(MediaType.APPLICATION_JSON);
+        if (o11yUsername != null && !o11yUsername.isBlank()
+                && o11yPassword != null && !o11yPassword.isBlank()) {
+            httpHeaders.setBasicAuth(o11yUsername, o11yPassword, StandardCharsets.UTF_8);
+        }
 
         InfluxMetricReqModel body = new InfluxMetricReqModel().defaultValue();
 

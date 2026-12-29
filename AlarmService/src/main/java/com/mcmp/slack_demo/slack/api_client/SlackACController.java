@@ -61,22 +61,11 @@ public class SlackACController {
     public ResponseEntity<?> getSlackToken(@RequestParam String userId){
         CommonResultModel result = new CommonResultModel();
         try{
-            Map<String, String> data = slackACService.getSlackToken(userId);
+            Map<String, String> data = slackACService.getMaskedSlackToken(userId);
             result.setData(data);
         }catch (Exception e){
-            e.printStackTrace();
             result.setError(400, "Error Get SlackINFO");
         }
         return ResponseEntity.ok().body(result);
-    }
-
-    @PostMapping("/test")
-    public void test(String id, String token, String channel) throws Exception {
-        SaveTokenModel model = new SaveTokenModel();
-        model.setId(id);
-        model.setToken(token);
-        model.setChannel(channel);
-        tokenService.storeToken(model);
-
     }
 }
